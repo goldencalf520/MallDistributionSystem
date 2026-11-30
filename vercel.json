@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile --prod=false",
+  "buildCommand": "bash deploy/vercel/build.sh",
+  "outputDirectory": "deploy/artifacts/vercel",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/((?!api/|b/|c/|uploads/|assets/).*)", "destination": "/index.html" }
+  ]
+}

@@ -1,0 +1,73 @@
+# Vercel Hobby 套餐的 Cron 每天只能触发一次；分钟级任务由本工作流定时带密钥调用 POST /api/_cron/:job。
+# GitHub 的 schedule 最小粒度 5 分钟且触发时间不精确（可能延迟数分钟）。
+#
+# 【当前已暂停自动触发】下面的 schedule 已注释，只保留手动 Run workflow。恢复时：
+#   1. 取消 on.schedule 的注释；2. 在 vercel.json 加回 crons（见 deploy/vercel/README.md）
+#
+# 需要在仓库 Settings → Secrets and variables → Actions 配置：
+#   VERCEL_API_URL  生产域名，如 https://mall.example.com（不带末尾斜杠）
+#   CRON_SECRET     与 Vercel 项目环境变量 CRON_SECRET 相同
+# 注意：仓库 60 天无提交时 GitHub 会自动停用定时工作流，推送任意提交即可恢复。
+name: vercel-cron-fallback
+
+on:
+  # schedule:
+  #   - cron: '*/5 * * * *' # 关单 + 旅程派发
+  #   - cron: '*/10 * * * *' # 逾期任务扫描
+  #   - cron: '*/30 * * * *' # 肠道准备提醒
+  workflow_dispatch:
+    inputs:
+      job:
+        description: '作业名（留空 = 全部分钟级作业）：close-expired-orders / journey-dispatch / scan-overdue-tasks / bowel-prep / journey-rollover / confirm-commissions / scan-qualification-expiry / schedule-reminder'
+        required: false
+        default: ''
+
+permissions: {}
+
+# 同一时刻只跑一个实例，避免 GitHub 偶发的重复触发导致作业并发执行
+concurrency:
+  group: vercel-cron-fallback
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 触发 Vercel 定时接口
+        env:
+          BASE_URL: ${{ secrets.VERCEL_API_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MANUAL_JOB: ${{ github.event.inputs.job }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE_URL" ] || [ -z "$SECRET" ]; then
+            echo "::error::缺少 VERCEL_API_URL 或 CRON_SECRET，请先在仓库 Secrets 中配置"
+            exit 1
+          fi
+          case "$MANUAL_JOB" in
+            ?*) jobs="$MANUAL_JOB" ;;
+            '') 
+              case "$SCHEDULE" in
+                '*/5 * * * *')  jobs="close-expired-orders journey-dispatch" ;;
+                '*/10 * * * *') jobs="scan-overdue-tasks" ;;
+                '*/30 * * * *') jobs="bowel-prep" ;;
+                '')              jobs="close-expired-orders journey-dispatch scan-overdue-tasks bowel-prep" ;;
+                *)              echo "::error::未识别的 schedule: $SCHEDULE"; exit 1 ;;
+              esac
+              ;;
+          esac
+          status=0
+          for job in $jobs; do
+            echo "::group::POST /api/_cron/$job"
+            if ! curl -sS -f --max-time 120 -X POST \
+                 -H "Authorization: Bearer $SECRET" \
+                 "$BASE_URL/api/_cron/$job"; then
+              echo "::error::作业 $job 调用失败"
+              status=1
+            fi
+            echo
+            echo "::endgroup::"
+          done
+          exit $status

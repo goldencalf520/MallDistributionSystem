@@ -13,6 +13,7 @@
     "dev:mini-b": "pnpm --filter @mall/mini-b dev:h5",
     "dev:mini-c": "pnpm --filter @mall/mini-c dev:h5",
     "build": "pnpm --filter @mall/shared build && pnpm -r --workspace-concurrency=1 --filter './apps/**' build",
+    "build:vercel": "bash deploy/vercel/build.sh",
     "test": "pnpm --filter @mall/shared test && pnpm --filter @mall/api test",
     "test:e2e": "pnpm --filter @mall/api test:e2e",
     "typecheck": "pnpm -r typecheck",
