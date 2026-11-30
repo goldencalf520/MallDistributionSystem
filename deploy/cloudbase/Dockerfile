@@ -28,6 +28,7 @@ COPY apps/api/uploads ./apps/api/uploads
 
 COPY apps/admin/package.json apps/admin/tsconfig.json apps/admin/vite.config.ts apps/admin/index.html apps/admin/
 COPY apps/admin/src ./apps/admin/src
+COPY apps/admin/public ./apps/admin/public
 
 RUN pnpm install --frozen-lockfile
 
