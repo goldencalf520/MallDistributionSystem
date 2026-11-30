@@ -48,6 +48,11 @@ if [ "${VERCEL_ENV:-}" = "production" ] || [ "${RUN_DB_MIGRATE:-0}" = "1" ]; the
   # 6. 演示数据：仅在账号表为空时写入一次（seed.ts 为 upsert 语义，不删除既有数据）
   log "检查是否需要写入演示数据"
   node deploy/vercel/seed-if-empty.mjs
+  # 7. 演示业务数据（订单/佣金/旅程/样本等）：幂等，仅在 RUN_DEMO_SEED=1 时写入
+  if [ "${RUN_DEMO_SEED:-0}" = "1" ]; then
+    log "写入演示业务数据（seed:demo）"
+    pnpm --filter @mall/api seed:demo
+  fi
 else
   log "跳过数据库迁移（VERCEL_ENV=${VERCEL_ENV:-<unset>}，RUN_DB_MIGRATE=${RUN_DB_MIGRATE:-0}）"
 fi

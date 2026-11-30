@@ -66,7 +66,24 @@ Add New → Project → 导入仓库：
 - `curl -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<域名>/api/_cron/journey-rollover` → `{ "ok": true, ... }`（手动触发入口，随时可用）
 - 项目 → Settings → Cron Jobs 应为空（自动触发当前已暂停，见下文「定时任务」）
 
-### 4. （可选）启用分钟级定时任务（GitHub Actions 兜底）
+### 4. 演示业务数据（订单 / 佣金 / 旅程 / 样本，可选）
+
+`pnpm seed` 只写基础账号、商品与课程；后台列表要看出业务流水，再跑一次幂等的 `seed:demo`：64 张销售单、93 条佣金、12 条移植旅程、10 个检测盒与样本、9 条提醒、6 条预警，重复执行数量不变（固定单号 upsert）。
+
+本地或直连线上库：
+
+```bash
+DATABASE_URL="<Postgres 连接串>" pnpm --filter @mall/api seed:demo
+```
+
+线上（Vercel 库）两种方式：
+
+1. 在 Vercel 项目加环境变量 `RUN_DEMO_SEED=1` 后 Redeploy，构建末尾会自动执行；跑完把该变量改回 `0` 或删除即可。
+2. 本地用 Settings → Storage 里的 `POSTGRES_URL_NON_POOLING` 直连串执行上面的命令。
+
+清理：脚本只写带 `XS20261130D…` / `CM20261130…` / `JJ20261130…` / `BX20261130…` / `CY20261130…` 前缀的记录与 `demo-*` 主键，需要回滚时按前缀删除即可。
+
+### 5. （可选）启用分钟级定时任务（GitHub Actions 兜底）
 
 Hobby 的 Vercel Cron 每天只能触发一次，分钟级任务由 `.github/workflows/vercel-cron.yml` 定时调用。**该工作流的 `schedule` 当前已注释，只保留手动 Run workflow。** 启用时：取消 `on.schedule` 的注释，并在仓库 Settings → Secrets and variables → Actions 添加：
 
