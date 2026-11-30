@@ -10,6 +10,7 @@ import { ChannelsModule } from './channels/channels.module'
 import { CommissionsModule } from './commissions/commissions.module'
 import { ContractsModule } from './contracts/contracts.module'
 import { CustomersModule } from './customers/customers.module'
+import { CronController } from './cron/cron.controller'
 import { HealthController } from './health/health.controller'
 import { JourneysModule } from './journeys/journeys.module'
 import { MaterialsModule } from './materials/materials.module'
@@ -27,13 +28,28 @@ import { SamplesModule } from './samples/samples.module'
 import { StatementsModule } from './statements/statements.module'
 import { TrainingModule } from './training/training.module'
 
+/**
+ * 进程内定时器（@nestjs/schedule）开关。
+ * - Vercel Serverless（平台自动注入 VERCEL=1）默认关闭：函数实例随眠随醒，进程内 Cron
+ *   要么不触发、要么多实例重复触发，改由 Vercel Cron / GitHub Actions 调 POST /api/_cron/:job。
+ * - 本地开发与云托管常驻进程默认开启。
+ * - 可用 SCHEDULER_ENABLED=true|false 显式覆盖任一默认值。
+ */
+const schedulerEnabled = (() => {
+  const explicit = process.env.SCHEDULER_ENABLED
+  if (explicit !== undefined && explicit !== '') {
+    return explicit.toLowerCase() !== 'false' && explicit !== '0'
+  }
+  return process.env.VERCEL !== '1'
+})()
+
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
     }),
-    ScheduleModule.forRoot(),
+    ...(schedulerEnabled ? [ScheduleModule.forRoot()] : []),
     PrismaModule,
     AuditModule,
     NotificationsModule,
@@ -59,6 +75,6 @@ import { TrainingModule } from './training/training.module'
     ChannelsModule,
     RemindersModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, CronController],
 })
 export class AppModule {}

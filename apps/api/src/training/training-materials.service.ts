@@ -1,6 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import courseMaterialsJson from './data/course-materials.json'
 import type {
   CourseMaterialDocument,
   CourseMaterialSection,
@@ -34,31 +33,21 @@ export class TrainingMaterialsService {
 
   constructor() {
     const file = this.loadFile()
-    this.documents = file?.documents ?? []
+    this.documents = file.documents
     this.byId = new Map(this.documents.map((document) => [document.id, document]))
     if (this.documents.length === 0) {
       this.logger.warn('课件资料未解析，请先执行 pnpm materials:extract')
     } else {
-      this.logger.log(
-        `已加载 ${this.documents.length} 份课件资料（源目录：${file?.sourceDir ?? '未知'}）`,
-      )
+      this.logger.log(`已加载 ${this.documents.length} 份课件资料（源目录：${file.sourceDir}）`)
     }
   }
 
-  /** 兼容 dev(src) 与 dist 两种运行方式 */
-  private loadFile(): MaterialsFile | null {
-    const candidates = [
-      join(__dirname, 'data', 'course-materials.json'),
-      // nest build 在未配置 assets 时会把 JSON 落到 dist/training/data
-      join(__dirname, '..', '..', 'training', 'data', 'course-materials.json'),
-      join(process.cwd(), 'src', 'training', 'data', 'course-materials.json'),
-      join(process.cwd(), 'dist', 'training', 'data', 'course-materials.json'),
-    ]
-    const path = candidates.find((candidate) => existsSync(candidate))
-    if (!path) {
-      return null
-    }
-    return JSON.parse(readFileSync(path, 'utf8')) as MaterialsFile
+  /**
+   * 以静态 import 引入解析产物：tsc 会把 JSON 一起编译到 dist，Vercel 等按依赖追踪打包的
+   * 部署也能带上该文件；不依赖运行时 cwd，dev / nest build / Serverless 三种形态一致。
+   */
+  private loadFile(): MaterialsFile {
+    return courseMaterialsJson as unknown as MaterialsFile
   }
 
   /** 课程下的课件清单（不含正文，避免详情页首屏过大） */

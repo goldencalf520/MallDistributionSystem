@@ -1,27 +1,14 @@
-import { ValidationPipe } from '@nestjs/common'
-import { NestFactory } from '@nestjs/core'
-import type { NestExpressApplication } from '@nestjs/platform-express'
 import type { NextFunction, Request, Response } from 'express'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { AppModule } from './app.module'
-import { chineseValidationExceptionFactory } from './common/validation'
+import { createApp } from './app.setup'
 
-// 业务自然日与推送时点统一按 Asia/Shanghai（doc/health-assistant-prd.html §4.1）
-process.env.TZ = 'Asia/Shanghai'
-
+/**
+ * 常驻进程入口（本地 dev / 云托管容器）：在 createApp() 基础上托管静态资源并监听端口。
+ * Vercel Serverless 入口见仓库根 api/index.ts，只使用 createApp()。
+ */
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule)
-  app.setGlobalPrefix('api')
-  app.enableCors({ origin: true, credentials: true })
-  // 校验失败统一返回中文文案（DTO 显式 message 优先，未声明的按约束类型兜底）
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-      exceptionFactory: chineseValidationExceptionFactory,
-    }),
-  )
+  const app = await createApp()
 
   // 商品图片本地静态服务：apps/api/uploads/** → /uploads/**
   // 决策点 D1：生产环境可切换 OSS/CDN，仅需替换 URL 前缀，接口结构不变。
